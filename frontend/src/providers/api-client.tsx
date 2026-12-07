@@ -1,31 +1,30 @@
 import { useAuth } from "@clerk/react";
-import { createClient } from "@rest-rpc/core";
-import { createTanstackQueryUtils } from "@rest-rpc/tanstack-query";
+import { createClient } from "@better-rest/core";
+import { createTanstackQueryUtils } from "@better-rest/tanstack-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, useContext, useMemo } from "react";
 import { getApi } from "../contract.ts" with { type: "macro" };
 
 const queryClient = new QueryClient();
-export const getBaseClient = (getToken: () => Promise<string | null>) => {
-	const client = createClient(getApi(), {
+
+const createApiClient = (getToken: () => Promise<string | null>) =>
+	createClient(getApi(), {
 		mountPath: "/api",
-		globalHeaders: {
+		headers: {
 			authorization: async () => {
 				const token = await getToken();
 				return token ? `Bearer ${token}` : undefined;
 			},
 		},
 	});
-	return client;
-};
 
-const createApi = (getToken: () => Promise<string | null>) => {
-	return createTanstackQueryUtils(getBaseClient(getToken));
-};
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+const createApi = (getToken: () => Promise<string | null>) =>
+	createTanstackQueryUtils(createApiClient(getToken));
 
 type ApiClientContextValue = {
 	api: ReturnType<typeof createApi>;
-	rawApi: ReturnType<typeof getBaseClient>;
 };
 
 const ApiClientContext = createContext<ApiClientContextValue | null>(null);
@@ -36,12 +35,11 @@ export const ApiClientProvider = ({
 	children: React.ReactNode;
 }) => {
 	const { getToken } = useAuth();
-	const rawApi = useMemo(() => getBaseClient(getToken), [getToken]);
-	const api = useMemo(() => createApi(getToken), [getToken]);
+	const value = useMemo(() => ({ api: createApi(getToken) }), [getToken]);
 
 	return (
 		<QueryClientProvider client={queryClient}>
-			<ApiClientContext.Provider value={{ api, rawApi }}>
+			<ApiClientContext.Provider value={value}>
 				{children}
 			</ApiClientContext.Provider>
 		</QueryClientProvider>

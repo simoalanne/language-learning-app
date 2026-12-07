@@ -211,7 +211,7 @@ const ManageTranslations = () => {
 		if (activeTab === "add" || activeTab === "quick-add") {
 			await createWordGroup.mutateAsync({ body: wordGroupObj });
 			void queryClient.invalidateQueries({
-				queryKey: api.wordGroups.users.list.queryKey(),
+				queryKey: api.wordGroups.users.list.key(),
 			});
 			setToastMsg("Translation group added successfully.");
 			setToastOpen(true);
@@ -238,7 +238,7 @@ const ManageTranslations = () => {
 				body: wordGroupObj,
 			});
 			void queryClient.invalidateQueries({
-				queryKey: api.wordGroups.users.list.queryKey(),
+				queryKey: api.wordGroups.users.list.key(),
 			});
 			setToastMsg("Translation group updated successfully.");
 			setToastOpen(true);
@@ -254,7 +254,7 @@ const ManageTranslations = () => {
 			params: { id: wordgroups[editModeIndex].id },
 		});
 		void queryClient.invalidateQueries({
-			queryKey: api.wordGroups.users.list.queryKey(),
+			queryKey: api.wordGroups.users.list.key(),
 		});
 		const updatedWordGroups = wordgroups.filter((_, i) => i !== editModeIndex);
 

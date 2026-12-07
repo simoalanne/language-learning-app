@@ -1,4 +1,4 @@
-import { createApp, onError } from "@rest-rpc/server";
+import { createApp, onError } from "@better-rest/server";
 import db from "./drizzle/db.ts";
 import { router } from "./router.ts";
 

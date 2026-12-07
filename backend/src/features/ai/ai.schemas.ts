@@ -1,4 +1,4 @@
-import { routeError } from "@rest-rpc/server";
+import { routeError } from "@better-rest/server";
 import z from "zod";
 import { languageNameSchema } from "../wordGroups/wordGroups.schemas.ts";
 

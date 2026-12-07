@@ -20,8 +20,8 @@
 	},
 	"dependencies": {
 		"@ai-sdk/openai": "^4.0.83",
+		"@better-rest/server": "^0.1.0",
 		"@clerk/backend": "^3.31.2",
-		"@rest-rpc/server": "^0.5.0",
 		"ai": "^7.0.127",
 		"ai-sdk-ollama": "^4.4.0",
 		"drizzle-orm": "^0.45.2",

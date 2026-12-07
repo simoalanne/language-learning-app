@@ -1,6 +1,7 @@
-import type { DefaultContext } from "@rest-rpc/server";
-import { RouteError } from "@rest-rpc/server";
+import type { DefaultContext } from "@better-rest/server";
+import { RouteError } from "@better-rest/server";
 import {
+	type LanguageModel,
 	JSONParseError,
 	NoObjectGeneratedError,
 	NoOutputGeneratedError,
@@ -11,7 +12,7 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import type z from "zod";
 import * as schema from "../../drizzle/schema.ts";
-import { authed } from "../../rest-rpc.ts";
+import { authed } from "../../better-rest.ts";
 import {
 	idParamsSchema,
 	paginationQuerySchema,
@@ -148,6 +149,80 @@ const toProviderError = (error: unknown) => {
 	return new AiProviderUnavailableError({ cause: error });
 };
 
+/** Streams generated words, refunding failed generations and saving the result to history. */
+async function* streamGeneratedWords({
+	model,
+	clerkId,
+	context,
+	body,
+	signal,
+}: {
+	model: LanguageModel;
+	clerkId: string;
+	context: DefaultContext;
+	body: GenerateWordsInput;
+	signal?: AbortSignal;
+}) {
+	const words: GenerateWordsResponse = [];
+	let failed = false;
+
+	try {
+		// streamText reports provider failures here instead of throwing from elementStream.
+		let streamError: unknown;
+		const { elementStream } = streamText({
+			model,
+			abortSignal: signal,
+			system:
+				"You generate multilingual vocabulary as strict JSON for a language-learning app.",
+			prompt: createWordGenerationPrompt(body),
+			output: Output.array({
+				element: createGeneratedWordElementSchema(body.includedLanguages),
+				maxItems: body.wordCount,
+			}),
+			onError: ({ error }) => {
+				streamError = error;
+			},
+		});
+
+		for await (const element of elementStream) {
+			const word = { id: words.length + 1, ...element };
+			words.push(word);
+			yield word;
+		}
+
+		if (streamError) {
+			throw streamError;
+		}
+
+		if (words.length === 0) {
+			throw new AiProviderInvalidResponseError({
+				message: "The AI provider returned no words.",
+			});
+		}
+	} catch (error) {
+		// A client that disconnects keeps the charge; provider failures are refunded.
+		if (signal?.aborted) {
+			throw error;
+		}
+		failed = true;
+		await refundGeneration(clerkId, context);
+		throw toProviderError(error);
+	} finally {
+		// Runs on completion and on client disconnect (generator .return()), so
+		// words the user already received are kept in history.
+		if (!failed && words.length > 0) {
+			await context.db
+				.insert(schema.ai_generations)
+				.values({
+					user_id: clerkId,
+					request_data: body,
+					response_data: words,
+				})
+				.catch((error) => console.error("Saving AI generation failed:", error));
+		}
+	}
+}
+
 export const aiRouter = {
 	getUsage: authed.get("/ai/usage").handler(async ({ context }) => {
 		if (!hasAiGenerationLimit) {
@@ -277,74 +352,23 @@ export const aiRouter = {
 		.error(AiProviderUnavailableError)
 		.error(AiProviderInvalidResponseError)
 		.body(generateWordsInputSchema)
-		.handler(async function* ({ context, body, signal }) {
+		.handler(async ({ context, body, signal }) => {
 			if (!languageModel) {
 				throw new AiProviderUnavailableError({
 					message: missingModelConfigMessage,
 				});
 			}
 
+			// Checked before returning the stream so a reached limit is sent as an
+			// error response; errors thrown once the stream has started end it instead.
 			await reserveGeneration(context.clerkId, context);
 
-			const words: GenerateWordsResponse = [];
-			let failed = false;
-
-			try {
-				// streamText reports provider failures here instead of throwing from elementStream.
-				let streamError: unknown;
-				const { elementStream } = streamText({
-					model: languageModel,
-					abortSignal: signal,
-					system:
-						"You generate multilingual vocabulary as strict JSON for a language-learning app.",
-					prompt: createWordGenerationPrompt(body),
-					output: Output.array({
-						element: createGeneratedWordElementSchema(body.includedLanguages),
-						maxItems: body.wordCount,
-					}),
-					onError: ({ error }) => {
-						streamError = error;
-					},
-				});
-
-				for await (const element of elementStream) {
-					const word = { id: words.length + 1, ...element };
-					words.push(word);
-					yield word;
-				}
-
-				if (streamError) {
-					throw streamError;
-				}
-
-				if (words.length === 0) {
-					throw new AiProviderInvalidResponseError({
-						message: "The AI provider returned no words.",
-					});
-				}
-			} catch (error) {
-				// A client that disconnects keeps the charge; provider failures are refunded.
-				if (signal?.aborted) {
-					throw error;
-				}
-				failed = true;
-				await refundGeneration(context.clerkId, context);
-				throw toProviderError(error);
-			} finally {
-				// Runs on completion and on client disconnect (generator .return()), so
-				// words the user already received are kept in history.
-				if (!failed && words.length > 0) {
-					await context.db
-						.insert(schema.ai_generations)
-						.values({
-							user_id: context.clerkId,
-							request_data: body,
-							response_data: words,
-						})
-						.catch((error) =>
-							console.error("Saving AI generation failed:", error),
-						);
-				}
-			}
+			return streamGeneratedWords({
+				model: languageModel,
+				clerkId: context.clerkId,
+				context,
+				body,
+				signal,
+			});
 		}),
 };

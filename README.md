@@ -48,12 +48,12 @@ This app helps users expand their vocabulary across multiple languages. It's ide
 
 - **React**
 - **Material UI**
-- **TanStack Query** + **rest-rpc client**
+- **TanStack Query** + **better-rest client**
 
 ### Backend:
 
 - **Bun** (`Bun.serve` serves the API and bundles the React app)
-- **rest-rpc** (end-to-end typesafe HTTP API, types inferred from the server router)
+- **better-rest** (end-to-end typesafe HTTP API, types inferred from the server router)
 - **AI SDK** (streamed structured output; OpenAI in production, Ollama locally)
 
 ### Database:

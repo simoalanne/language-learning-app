@@ -91,7 +91,7 @@ const AiTranslationGeneratation = () => {
 					<WordGenerationForm
 						form={form}
 						formConfig={formConfig}
-						usageStatus={usageStatus?.body}
+						usageStatus={usageStatus}
 						usageLoading={usageLoading}
 						onChange={handleWordGenerationFormChange}
 						onGenerate={handleGenerateWords}

@@ -1,8 +1,13 @@
-import type { InferClientRequest, InferClientResponse } from "@rest-rpc/core";
-import type { getBaseClient } from "../providers/api-client.tsx";
+import type {
+	InferClientError,
+	InferClientRequest,
+	InferClientResponse,
+} from "@better-rest/core";
+import type { ApiClient } from "../providers/api-client.tsx";
 
-type Requests = InferClientRequest<ReturnType<typeof getBaseClient>>;
-type Responses = InferClientResponse<ReturnType<typeof getBaseClient>>;
+type Requests = InferClientRequest<ApiClient>;
+type Responses = InferClientResponse<ApiClient>;
+type Errors = InferClientError<ApiClient>;
 
 export type WordGroup =
 	Responses["wordGroups"]["public"]["list"]["body"]["wordGroups"][number];
@@ -18,3 +23,4 @@ export type AiGenerationHistoryItem =
 export type GenerateWordsResponse = AiGenerationHistoryItem["response"];
 export type GeneratedWord = GenerateWordsResponse[number];
 export type GeneratedWordTranslation = GeneratedWord["translations"][number];
+export type GenerateWordsError = Errors["ai"]["generateWords"];

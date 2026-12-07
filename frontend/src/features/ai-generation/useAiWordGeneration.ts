@@ -1,10 +1,11 @@
-import { type InferClientError, isDefinedError } from "@rest-rpc/core";
+import { isDefinedError } from "@better-rest/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type {
 	AiGenerationHistoryItem,
 	GeneratedWord,
 	GeneratedWordTranslation,
+	GenerateWordsError,
 	GenerateWordsInput,
 	GenerateWordsResponse,
 	LanguageName,
@@ -98,21 +99,25 @@ export const useAiWordGeneration = () => {
 	const [generatedWords, setGeneratedWords] = useState<
 		SelectableGeneratedWord[]
 	>([]);
-	const { api, rawApi } = useApiClient();
+	const { api } = useApiClient();
 	const { isAuthenticated, isLoaded } = useAppAuth();
 	const queryClient = useQueryClient();
 	const usageQuery = useQuery(
-		api.ai.getUsage.queryOptions({ enabled: isLoaded && isAuthenticated }),
+		api.ai.getUsage.queryOptions({
+			enabled: isLoaded && isAuthenticated,
+			select: (response) => response.body,
+		}),
 	);
 	const generationHistoryQuery = useQuery(
 		api.ai.listGenerations.queryOptions({
 			enabled: isLoaded && isAuthenticated,
+			select: (response) => response.body.generations,
 		}),
 	);
 	const generationAbortRef = useRef<AbortController | null>(null);
 	const generateWordsMutation = useMutation<
 		void,
-		InferClientError<typeof rawApi.ai.generateWords>,
+		GenerateWordsError,
 		GenerateWordsInput
 	>({
 		mutationKey: api.ai.generateWords.mutationKey(),
@@ -120,12 +125,10 @@ export const useAiWordGeneration = () => {
 			const controller = new AbortController();
 			generationAbortRef.current = controller;
 			try {
-				const stream = await rawApi.ai.generateWords(
-					{ body: input },
-					{
-						signal: controller.signal,
-					},
-				);
+				const stream = await api.ai.generateWords.fetch({
+					body: input,
+					fetchOptions: { signal: controller.signal },
+				});
 
 				for await (const word of stream.body) {
 					setGeneratedWords((prev) => [
@@ -142,7 +145,7 @@ export const useAiWordGeneration = () => {
 			}
 		},
 		onSettled: () => {
-			void queryClient.invalidateQueries({ queryKey: ["api", "ai"] });
+			void queryClient.invalidateQueries({ queryKey: api.ai.key() });
 		},
 	});
 
@@ -245,7 +248,7 @@ export const useAiWordGeneration = () => {
 		try {
 			await createBulkWordGroupsMutation.mutateAsync({ body: bulkData });
 			void queryClient.invalidateQueries({
-				queryKey: api.wordGroups.users.list.queryKey(),
+				queryKey: api.wordGroups.users.list.key(),
 			});
 			setGeneratedWords([]);
 			setForm(initialForm);
@@ -303,7 +306,7 @@ export const useAiWordGeneration = () => {
 		formConfig,
 		usageStatus: usageQuery.data,
 		usageLoading: !isLoaded || usageQuery.isLoading,
-		generationHistory: generationHistoryQuery.data?.body.generations ?? [],
+		generationHistory: generationHistoryQuery.data ?? [],
 		generationHistoryLoading: !isLoaded || generationHistoryQuery.isLoading,
 		generateWordsErrorMessage,
 		handleWordGenerationFormChange,

@@ -1,4 +1,4 @@
-import { RouteError, route } from "@rest-rpc/server";
+import { RouteError, route } from "@better-rest/server";
 import { eq } from "drizzle-orm";
 import { clerkClient } from "./clerk.ts";
 import * as schema from "./drizzle/schema.ts";
@@ -37,7 +37,7 @@ export const upsertClerkUser = async ({
 	return user;
 };
 
-declare module "@rest-rpc/server" {
+declare module "@better-rest/server" {
 	interface DefaultContext {
 		db: typeof import("./drizzle/db.ts").default;
 		request: Request;

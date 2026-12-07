@@ -1,7 +1,7 @@
-import { RouteError } from "@rest-rpc/server";
+import { RouteError } from "@better-rest/server";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import * as schema from "../../drizzle/schema.ts";
-import { authed, base } from "../../rest-rpc.ts";
+import { authed, base } from "../../better-rest.ts";
 import {
 	idParamsSchema,
 	paginationQuerySchema,
